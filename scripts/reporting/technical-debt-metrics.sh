@@ -75,7 +75,7 @@ computeDiff () {
 # summarizing technical debts in Mathlib.
 # The script uses the fact that a line represents a technical debt if and only if the text before
 # the first `|` is a number.  This is then used for comparison and formatting.
-# The "level" field can be "strong" or "weak", indicating if we allow the number to increase between commits or not.
+# The "level" field can be "strong", "weak", or "backward", indicating if we allow the number to increase between commits or not.
 tdc () {
 # We perform word-splitting "by hand" in the "middle" entries.
 # See also the comment on the `read` line in the for-loop that follows the definition of this array.
@@ -118,7 +118,7 @@ for flag in $({ git grep -oh -e 'set_option backward\.[A-Za-z0-9_.]*' -- ':^scri
     "$({ git grep -Fc -e "set_option ${flag} " -- ':^scripts' || true; } |
       awk -F: 'BEGIN{s=0}{s+=$2} END{print s}')" \
     "${flag}" \
-    "strong"
+    "backward"
 done
 
 # count simp +instances and dsimp +instances
@@ -226,14 +226,17 @@ printf 'Reference commit [%s](%s)\n' "${refCommit:0:10}"  "${baseURL}/${refCommi
 if [ "${1:-}" == "pr_summary" ]
 then
   repStrong="$(report strong | awk -F'|' 'BEGIN{backTicks=0} /^```/{backTicks++} ((!/^```/) && (backTicks % 2 == 0) && !($3 == "0")) {print $0}')"
+  repBackward="$(report backward | awk -F'|' 'BEGIN{backTicks=0} /^```/{backTicks++} ((!/^```/) && (backTicks % 2 == 0) && !($3 == "0")) {print $0}')"
   repWeak="$(report weak | awk -F'|' 'BEGIN{backTicks=0} /^```/{backTicks++} ((!/^```/) && (backTicks % 2 == 0) && !($3 == "0")) {print $0}')"
   prSummaryReport strong "${repStrong}"
+  prSummaryReport backward "${repBackward}"
   prSummaryReport weak "${repWeak}"
   reportFooter
   printf '\nThis script lives in the [`mathlib-ci`](https://github.com/leanprover-community/mathlib-ci) repository. To run it locally, from your `mathlib4` directory:\n```\ngit clone https://github.com/leanprover-community/mathlib-ci.git ../mathlib-ci\n../mathlib-ci/scripts/reporting/technical-debt-metrics.sh pr_summary\n```\n%s\n' '* The `relative` value is the weighted *sum* of the differences with weight given by the *inverse* of the current value of the statistic.
 * The `absolute` value is the `relative` value divided by the total sum of the inverses of the current values (i.e. the weighted *average* of the differences).'
 else
   report strong
+  report backward
   report weak
   reportFooter
 fi
